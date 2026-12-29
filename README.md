@@ -1,6 +1,6 @@
 # ATS Jobs Scraper & Monitor examples
 
-Use [SignalStack’s ATS Jobs Scraper & Monitor](https://apify.com/signalstack-io/ats-jobs-scraper) to track public jobs on **Greenhouse, Lever, and Ashby**. These examples send new matches to Slack, export them to JSON or CSV, or let an AI agent query the Actor through Apify MCP.
+Use [SignalStack’s ATS Jobs Scraper & Monitor](https://apify.com/signalstack-io/ats-jobs-scraper) to track public jobs on **Greenhouse, Lever, and Ashby**. These examples group new matches into a daily Slack digest, export them to JSON or CSV, or let an AI agent query the Actor through Apify MCP.
 
 The Actor reads HTTP/JSON feeds without a headless browser. It runs on Apify with Limited Permissions and 512 MB of memory by default.
 
@@ -14,13 +14,13 @@ The Actor reads HTTP/JSON feeds without a headless browser. It runs on Apify wit
 
 ## 1. n8n quickstart
 
-[Get the workflow JSON](https://raw.githubusercontent.com/wolfalone500bad-afk/ats-jobs-monitor-examples/main/n8n/daily-ats-hiring-signals.json) · [Setup and Discord instructions](n8n/README.md)
+[Workflow file](n8n/daily-ats-hiring-signals.json) · [Raw JSON on main](https://raw.githubusercontent.com/signalstack-io/ats-jobs-monitor-examples/main/n8n/daily-ats-hiring-signals.json) · [Setup and Discord instructions](n8n/README.md)
 
-1. Save the [workflow file](n8n/daily-ats-hiring-signals.json), then choose **Import JSON** or **Import from File** in n8n. You can also paste the entire JSON onto a blank canvas.
+1. Download the workflow JSON, then choose **Import JSON** or **Import from File** in n8n. You can also paste the entire JSON onto a blank canvas.
 2. Configure `APIFY_TOKEN` and replace `YOUR_SLACK_WEBHOOK_URL`. On n8n Cloud or where environment access is restricted, use a **Header Auth** credential as described in the setup guide.
-3. Run once to save a silent baseline, then publish or activate the workflow. It checks the three example boards at **09:00 UTC** daily and sends one Slack message per new match.
+3. Run once to save a silent baseline, then publish or activate the workflow. It checks the three example boards daily at **09:00 UTC**. An empty result sends nothing. A run with matches sends **one Slack digest** grouped by company.
 
-The workflow uses built-in nodes only. To see a test alert before activation, follow the [isolated test procedure](n8n/README.md) so the test does not change the daily monitor’s state.
+The digest shows up to 15 roles with title, location, salary when available, and an application link. A **+N more roles** line counts omitted matches, including any that do not fit the message limit. The workflow uses only built-in nodes. [Test with a separate state key](n8n/README.md) before activation.
 
 ## 2. Node.js and Python quickstart
 

@@ -1,5 +1,5 @@
 {
-  "name": "Daily ATS hiring signals",
+  "name": "Daily ATS hiring digest",
   "nodes": [
     {
       "parameters": {
@@ -101,10 +101,10 @@
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "// The HTTP node keeps the response array in body. Also accept split items.\nconst alerts = [];\nconst clean = (value) => {\n  if (typeof value !== 'string' && !Number.isFinite(value)) return '';\n  return String(value).replace(/[\\u0000-\\u001f\\u007f\\s]+/g, ' ').trim()\n    .replace(/@/g, '＠').replace(/</g, '‹').replace(/>/g, '›').slice(0, 160);\n};\nconst first = (...values) => values.map(clean).find(Boolean) || '';\n\nfor (const [index, item] of $input.all().entries()) {\n  const data = item.json;\n  const rows = data?.body ?? data?.items ?? data;\n  for (const job of Array.isArray(rows) ? rows : [rows]) {\n    if (!job || typeof job !== 'object' || Array.isArray(job) || !Object.keys(job).length) continue;\n\n    const title = first(job.title, job.jobTitle, 'Untitled role');\n    const company = first(job.companyName, job.company, job.companySlug, 'Company unavailable');\n    const places = Array.isArray(job.locations) ? job.locations.map(clean).filter(Boolean).join(', ') : '';\n    const location = first(places, job.location, job.isRemote === true ? 'Remote' : '', 'Location unavailable');\n\n    const min = clean(job.salaryMin);\n    const max = clean(job.salaryMax);\n    const range = min && max ? (min === max ? min : min + '–' + max) : min ? 'from ' + min : max ? 'up to ' + max : '';\n    const pay = range && [clean(job.salaryCurrency), range, clean(job.salaryInterval)].filter(Boolean).join(' ');\n    const salary = first(job.salaryRaw, job.salary, pay, 'Salary not listed');\n\n    const links = Array.isArray(job.applyUrls) ? job.applyUrls : [];\n    const url = [job.applyUrl, ...links, job.url].find(value =>\n      typeof value === 'string' && value.length <= 1100 && /^https?:\\/\\/[a-z0-9.-]+(?::\\d+)?(?:[/?#][^\\s<>\"|\\\\]*)?$/i.test(value)\n    );\n    const text = [company + ' — ' + title, location + ' · ' + salary, url || 'Application link unavailable'].join('\\n');\n    alerts.push({ json: { text }, pairedItem: { item: index } });\n  }\n}\nreturn alerts;"
+        "jsCode": "// Accept the full HTTP response, an array, or split n8n items.\nconst jobs = [];\nfor (const { json } of $input.all()) {\n  const rows = json?.body ?? json?.items ?? json;\n  for (const job of Array.isArray(rows) ? rows : [rows]) {\n    if (job && typeof job === 'object' && !Array.isArray(job) &&\n        (job.jobKey || job.title || job.jobTitle || job.companyName || job.company || job.applyUrl)) {\n      jobs.push(job);\n    }\n  }\n}\nif (!jobs.length) return [];\n\nconst clean = value => {\n  if (typeof value !== 'string' && !Number.isFinite(value)) return '';\n  const text = String(value).replace(/[\\u0000-\\u001f\\u007f\\s]+/g, ' ').trim()\n    .replace(/@/g, '＠').replace(/</g, '‹').replace(/>/g, '›');\n  // Clip fields at a whole Unicode character, never in the middle of a link.\n  return text.length <= 72 ? text : text.slice(0, 71).replace(/[\\uD800-\\uDBFF]$/, '') + '…';\n};\nconst first = (...values) => values.map(clean).find(Boolean) || '';\nconst slackEscape = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');\n\nconst roles = jobs.slice(0, 15).map(job => {\n  const company = first(job.companyName, job.company, job.companySlug, 'Unknown company');\n  const title = first(job.title, job.jobTitle, 'Untitled role');\n  const places = Array.isArray(job.locations) ? job.locations.map(clean).filter(Boolean).join(', ') : '';\n  const location = first(places, job.location, job.isRemote === true ? 'Remote' : '', 'Location unavailable');\n\n  const min = clean(job.salaryMin);\n  const max = clean(job.salaryMax);\n  const range = min && max ? (min === max ? min : min + '–' + max) : min ? 'from ' + min : max ? 'up to ' + max : '';\n  const pay = range && [clean(job.salaryCurrency), range, clean(job.salaryInterval)].filter(Boolean).join(' ');\n  const salary = first(job.salaryRaw, job.salary, pay);\n\n  const links = Array.isArray(job.applyUrls) ? job.applyUrls : [];\n  const url = [job.applyUrl, ...links, job.url].find(value =>\n    typeof value === 'string' && value.length <= 1100 && slackEscape(value).length <= 1100 &&\n    /^https?:\\/\\/[a-z0-9.-]+(?::\\d+)?(?:[/?#][^\\s<>\"|\\\\]*)?$/i.test(value)\n  );\n  const details = [title, location, salary].filter(Boolean).join(' · ');\n  return { company, line: '• ' + details + '\\n  ' + (url || 'Application link unavailable') };\n});\n\n// Keep the first roles in dataset order, grouped by company. Fit whole rows\n// and the exact overflow count after applying each channel's escaping rules.\nfunction digest(limit, encode) {\n  const heading = 'Hiring digest · ' + jobs.length + (jobs.length === 1 ? ' new role' : ' new roles');\n  for (let count = roles.length; count > 0; count--) {\n    const groups = new Map();\n    for (const { company, line } of roles.slice(0, count)) {\n      if (!groups.has(company)) groups.set(company, []);\n      groups.get(company).push(line);\n    }\n    const sections = [heading];\n    for (const [company, lines] of groups) sections.push([company, ...lines].join('\\n'));\n    const more = jobs.length - count;\n    if (more) sections.push('+' + more + (more === 1 ? ' more role' : ' more roles'));\n    const text = encode(sections.join('\\n\\n'));\n    if (text.length <= limit) return text;\n  }\n  return heading;\n}\n\nreturn [{ json: {\n  text: digest(3600, slackEscape),\n  discordText: digest(1900, text => text),\n} }];"
       },
       "id": "0fb8ab66-1749-4209-815b-ccbb1a632af2",
-      "name": "Format hiring alerts",
+      "name": "Build hiring digest",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
@@ -119,14 +119,8 @@
         "sendBody": true,
         "contentType": "json",
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ text: $json.text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;'), mrkdwn: false, unfurl_links: false, unfurl_media: false }) }}",
+        "jsonBody": "={{ JSON.stringify({ text: $json.text, mrkdwn: false, unfurl_links: false, unfurl_media: false }) }}",
         "options": {
-          "batching": {
-            "batch": {
-              "batchSize": 1,
-              "batchInterval": 1100
-            }
-          },
           "redirect": {
             "redirect": {
               "followRedirects": false
@@ -151,9 +145,9 @@
     },
     {
       "parameters": {
-        "content": "## Daily hiring alerts · 09:00 UTC\n1. **Monitor ATS jobs** — Set `APIFY_TOKEN` for n8n. On Cloud or where `$env` is blocked, remove the header expression and use a Header Auth credential instead.\n2. **Post to Slack** — Replace `YOUR_SLACK_WEBHOOK_URL` with a private incoming webhook URL.\n\n**First run is silent.** With `emitOnFirstRun: false`, each new board gets a baseline. Keep the same state key for daily runs. See `n8n/README.md` for a separate test key and Discord setup.",
-        "width": 820,
-        "height": 256,
+        "content": "## Daily hiring digest · 09:00 UTC\n1. **Monitor ATS jobs** — Set `APIFY_TOKEN`. On Cloud or where `$env` is blocked, replace the header expression with a Header Auth credential.\n2. **Post to Slack** — Replace `YOUR_SLACK_WEBHOOK_URL` with a private incoming webhook. For Discord, also switch the request body as shown in `n8n/README.md`.\n\nWith `emitOnFirstRun: false`, each new board starts silently. Keep the same state key. **No matches → no post.** Otherwise, one digest groups up to 15 roles by company and counts any others. Long entries can reduce the number shown. Use a separate key for testing.",
+        "width": 890,
+        "height": 300,
         "color": 5
       },
       "id": "42857389-d712-46b6-bead-1cc8ebf0de4a",
@@ -162,7 +156,7 @@
       "typeVersion": 1,
       "position": [
         -80,
-        -300
+        -342
       ]
     }
   ],
@@ -193,7 +187,7 @@
       "main": [
         [
           {
-            "node": "Format hiring alerts",
+            "node": "Build hiring digest",
             "type": "main",
             "index": 0
           }
@@ -201,7 +195,7 @@
         []
       ]
     },
-    "Format hiring alerts": {
+    "Build hiring digest": {
       "main": [
         [
           {
