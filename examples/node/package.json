@@ -1,0 +1,9 @@
+{
+  "name": "ats-jobs-monitor-example",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node monitor-jobs.mjs" },
+  "license": "MIT"
+}

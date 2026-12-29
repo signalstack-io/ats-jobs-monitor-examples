@@ -1,0 +1,23 @@
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.npmrc
+.apify/
+
+# Local dependencies, caches and logs
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.log
+.DS_Store
+Thumbs.db
+
+# Exported datasets
+jobs-output.json
+jobs_output.json
+jobs_output.csv
