@@ -1,5 +1,5 @@
 {
-  "name": "Daily ATS hiring digest",
+  "name": "Monitor new Greenhouse, Lever and Ashby jobs in one daily Slack digest",
   "nodes": [
     {
       "parameters": {
@@ -20,22 +20,15 @@
       "typeVersion": 1.2,
       "position": [
         0,
-        120
+        0
       ]
     },
     {
       "parameters": {
         "method": "POST",
         "url": "https://api.apify.com/v2/acts/signalstack-io~ats-jobs-scraper/run-sync-get-dataset-items",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "Authorization",
-              "value": "=Bearer {{ $env.APIFY_TOKEN }}"
-            }
-          ]
-        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "contentType": "json",
         "specifyBody": "json",
@@ -60,8 +53,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        260,
-        120
+        256,
+        0
       ]
     },
     {
@@ -94,8 +87,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        520,
-        120
+        512,
+        0
       ]
     },
     {
@@ -108,8 +101,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        780,
-        20
+        768,
+        0
       ]
     },
     {
@@ -139,24 +132,40 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1040,
-        20
+        1024,
+        0
       ]
     },
     {
       "parameters": {
-        "content": "## Daily hiring digest · 09:00 UTC\n1. **Monitor ATS jobs** — Set `APIFY_TOKEN`. On Cloud or where `$env` is blocked, replace the header expression with a Header Auth credential.\n2. **Post to Slack** — Replace `YOUR_SLACK_WEBHOOK_URL` with a private incoming webhook. For Discord, also switch the request body as shown in `n8n/README.md`.\n\nWith `emitOnFirstRun: false`, each new board starts silently. Keep the same state key. **No matches → no post.** Otherwise, one digest groups up to 15 roles by company and counts any others. Long entries can reduce the number shown. Use a separate key for testing.",
-        "width": 890,
-        "height": 300,
-        "color": 5
+        "content": "### How it works\nEach day at 09:00 UTC, Apify checks Greenhouse, Lever and Ashby for roles that match your watchlist. The first successful check of each board saves a silent baseline. Later runs group new matches by company in one Slack digest. It lists up to 15 roles and counts any others on the last line. A quiet day sends nothing and costs $0 in Actor events.\n\n### Setup\nYou need an Apify account with a token and a Slack incoming webhook for your channel. Follow the two steps below. Apify charges for delivered jobs, including roles beyond the digest preview.\n\n### Customization\nEdit companies and keywords in **Monitor ATS jobs**. Use a separate `stateKey` for each watchlist. Keep it unchanged between runs.",
+        "width": 1216,
+        "height": 272,
+        "color": 1
       },
       "id": "42857389-d712-46b6-bead-1cc8ebf0de4a",
-      "name": "Setup",
+      "name": "Overview & How It Works",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -80,
-        -342
+        -48,
+        -336
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Quick Setup (2 Steps)\n1. In **Monitor ATS jobs**, create a **Header Auth** credential. Name `Authorization`, Value `Bearer YOUR_APIFY_TOKEN`. Replace the placeholder with your token.\n2. Paste your Slack incoming webhook URL in **Post to Slack**. Run once to save the baseline, then activate the workflow.",
+        "width": 1216,
+        "height": 128,
+        "color": 7
+      },
+      "id": "2834361a-91c0-45df-8fec-8299119b9d3b",
+      "name": "Quick Setup (2 Steps)",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -48,
+        208
       ]
     }
   ],

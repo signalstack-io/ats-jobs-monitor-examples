@@ -21,3 +21,6 @@ Thumbs.db
 jobs-output.json
 jobs_output.json
 jobs_output.csv
+
+# Local submission drafts and screenshots
+launch/
